@@ -4,13 +4,14 @@ import json
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from urllib.parse import urlparse
 import requests
 import yfinance as yf
 from google import genai
 from google.genai import types
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-PUSHPLUS_TOKEN = os.environ.get("PUSHPLUS_TOKEN", "").strip()
+BARK_RAW = os.environ.get("BARK_KEY", "").strip()
 PAGE_URL = "https://amy9292.github.io/us-stock-daily/"
 MODEL_NAME = "gemini-3.5-flash-lite"
 
@@ -18,6 +19,16 @@ RSS_URLS = [
     "https://feeds.finance.yahoo.com/rss/2.0/headline?s=NVDA,AAPL,MSFT,AMZN,GOOGL,META,TSLA,AVGO,AMD,PLTR,NFLX,CRM,LLY,COST,COIN&region=US&lang=en-US",
     "https://news.google.com/rss/search?q=US+stock+earnings+OR+contract+OR+FDA+OR+guidance+when:1d&hl=en-US&gl=US&ceid=US:en"
 ]
+
+def extract_bark_endpoint(raw_str):
+    if not raw_str:
+        return None
+    if raw_str.startswith("http://") or raw_str.startswith("https://"):
+        parsed = urlparse(raw_str)
+        parts = [p for p in parsed.path.split("/") if p]
+        if parts:
+            return f"{parsed.scheme}://{parsed.netloc}/{parts[0]}"
+    return f"https://api.day.app/{raw_str.strip('/')}"
 
 def fetch_raw_news():
     headlines = []
@@ -80,7 +91,7 @@ def get_stock_metrics(ticker):
         if f_pe and isinstance(f_pe, (int, float)) and f_pe > 0:
             info_out["pe"] = f"{f_pe:.1f}x"
     except Exception as e:
-        print(f"yfinance warning for {ticker}:", e)
+        print("yfinance warning:", e)
     return info_out
 
 def build_full_reports(client, picked_list):
@@ -141,34 +152,27 @@ def build_full_reports(client, picked_list):
         })
     return final_items
 
-def send_wechat(items, now_str):
-    if not PUSHPLUS_TOKEN:
-        print("未配置 PUSHPLUS_TOKEN，跳过微信推送")
+def send_iphone_bark(items):
+    endpoint = extract_bark_endpoint(BARK_RAW)
+    if not endpoint:
+        print("未配置 BARK_KEY，跳过 iPhone 推送")
         return
-    rows = ""
-    for it in items:
-        rows += f"""<div style="margin-bottom:12px;padding:10px;border:1px solid #e2e8f0;border-radius:8px;">
-          <b>{it['ticker']}</b> ({it['price']} / 近20日 {it['gain_20d']} / PE {it['pe']})<br/>
-          <span style="color:#1e293b;">📰 {it['headline']}</span><br/>
-          <span style="color:#d97706;font-size:13px;">⚖️ {it['verdict']}</span>
-        </div>"""
 
-    html_body = f"""
-    <h3>🧊 今日美股脱水排雷日报</h3>
-    <p style="font-size:12px;color:#64748b;">生成时间（美西）：{now_str}</p>
-    {rows}
-    <p style="margin-top:14px;">
-      👉 <a href="{PAGE_URL}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold;">点击打开完整排雷看板（看 3 盆冷水）</a>
-    </p>
-    """
+    lines = []
+    for it in items:
+        lines.append(f"• {it['ticker']} ({it['gain_20d']}): {it['headline']} [{it['verdict'][:6]}]")
+    body_text = "\n".join(lines) + "\n👉 点此通知直接打开完整排雷看板"
     tickers_str = " / ".join([i["ticker"] for i in items[:3]])
-    resp = requests.post("https://www.pushplus.plus/send", json={
-        "token": PUSHPLUS_TOKEN,
-        "title": f"冷静美股早报：{tickers_str} 等 5 条脱水排雷",
-        "content": html_body,
-        "template": "html"
+
+    resp = requests.post(endpoint, json={
+        "title": f"🧊 冷静美股早报：{tickers_str}",
+        "body": body_text,
+        "group": "美股脱水排雷",
+        "level": "timeSensitive",
+        "url": PAGE_URL,
+        "isArchive": "1"
     }, timeout=15)
-    print("PushPlus 推送结果:", resp.text)
+    print("iPhone Bark 推送结果:", resp.text)
 
 def main():
     now_pt = datetime.now(ZoneInfo("America/Los_Angeles")).strftime("%Y-%m-%d %H:%M PT")
@@ -182,7 +186,7 @@ def main():
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
     print("data.json 已更新")
-    send_wechat(items, now_pt)
+    send_iphone_bark(items)
 
 if __name__ == "__main__":
     main()
