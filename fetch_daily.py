@@ -205,5 +205,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-确认第 1 行是 `import os` 后，点两次绿色 **`Commit changes`** 保存，等 40 秒看手机弹窗！
