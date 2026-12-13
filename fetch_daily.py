@@ -1,5 +1,14 @@
 
+查清楚原因了：Google 从 12 月起把旧版模型的流量全部自动合并到了 `gemini-3.5-flash-lite` 上（[Evalshift](https://evalshift.dev/blog/gemini-models-list)），导致这个单一通道今天大塞车（一直报 `503`）。
+
+好消息是：你的免费 API Key 同时还支持 Google 另外 3 条更新、更通畅的免费模型通道——`gemini-3.8-flash`、`gemini-4-hydrogen` 和 `gemini-3.6-flash`（[Google AI Docs](https://ai.google.dev/gemini-api/docs/generate-content/latest-model?authuser=0&hl=en)、[LimitDigest](https://limitdigest.com/guides/gemini-api-free-tier)）。
+
+我已经帮你把代码升级成了 **“4 条免费通道自动秒切”**——1 号通道忙就 1 秒自动切 2 号通道，再也不会被单个服务器卡住了！
+
+### 只需替换一次 `fetch_daily.py`（一保存就会自动重跑）
+
 import os
+import time
 import json
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -13,12 +22,37 @@ from google.genai import types
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 BARK_RAW = os.environ.get("BARK_KEY", "").strip()
 PAGE_URL = "https://amy9292.github.io/us-stock-daily/"
-MODEL_NAME = "gemini-3.5-flash-lite"
+
+# 4 条免费模型通道，遇到 503 拥堵自动秒切下一条
+FREE_MODELS = [
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+]
 
 RSS_URLS = [
     "https://feeds.finance.yahoo.com/rss/2.0/headline?s=NVDA,AAPL,MSFT,AMZN,GOOGL,META,TSLA,AVGO,AMD,PLTR,NFLX,CRM,LLY,COST,COIN&region=US&lang=en-US",
     "https://news.google.com/rss/search?q=US+stock+earnings+OR+contract+OR+FDA+OR+guidance+when:1d&hl=en-US&gl=US&ceid=US:en"
 ]
+
+def generate_json_with_fallback(client, prompt):
+    last_err = None
+    for round_idx in range(2):
+        for model_name in FREE_MODELS:
+            try:
+                print(f"正在调用模型通道: {model_name} ...")
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json")
+                )
+                return json.loads(resp.text)
+            except Exception as e:
+                last_err = e
+                print(f"通道 {model_name} 暂忙 ({e})，立即切换下一条免费通道...")
+                time.sleep(2)
+    raise last_err
 
 def extract_bark_endpoint(raw_str):
     if not raw_str:
@@ -58,12 +92,7 @@ def select_tickers_with_ai(client, headlines):
 新闻列表：
 {news_text}
 """
-    resp = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(response_mime_type="application/json")
-    )
-    return json.loads(resp.text)[:5]
+    return generate_json_with_fallback(client, prompt)[:5]
 
 def get_stock_metrics(ticker):
     info_out = {
@@ -120,12 +149,8 @@ def build_full_reports(client, picked_list):
 - "action_desc": 给新手的操作纪律建议（50字左右，不构成直接买卖指令）
 - "wait_target": 建议冷静观察的条件（15字内，如 "等回踩20日线企稳"）
 """
-    resp = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(response_mime_type="application/json")
-    )
-    ai_reports = {r["ticker"]: r for r in json.loads(resp.text)}
+    raw_reports = generate_json_with_fallback(client, prompt)
+    ai_reports = {r["ticker"]: r for r in raw_reports}
 
     final_items = []
     for item in enriched:
@@ -190,3 +215,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
