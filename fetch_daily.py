@@ -1,22 +1,4 @@
-原因一清二楚，而且好消息是**前半段已经跑通了**（日志第一行已经显示 **`抓取到 35 条原始美股资讯`**，你的 API 密钥也完全连上了）！
 
-报错原因只有一句话：Google 提示新注册用户的免费模型编号已经从 `gemini-2.5-flash` 升级成了 **`gemini-3.5-flash-lite`**。
-
-只需要花 **15 秒** 把模型名字换掉，**一保存就会自动重新开跑**：
-
-### 修复步骤：
-1. 在你的 GitHub 仓库里点开 **`fetch_daily.py`**，点击右上角的 **铅笔图标（Edit this file）**。
-2. 在代码编辑框里点一下，按快捷键 **`Command + F`** 搜索 `gemini-2.5-flash`（全篇一共只有 **2 处**，分别在第 49 行和第 111 行附近），把这两处都改成：
-   **`gemini-3.5-flash-lite`**
-   *(如果你嫌搜索麻烦，也可以直接全选删掉，把下面我已经改好的完整代码粘贴进去覆盖。)*
-3. 点击右上角绿色的 **`Commit changes...`** 保存。
-
-**保存完不用点任何运行按钮**，直接点顶部菜单的 **`Actions`** 去看——它会自动开始新一轮转圈，大约 40 秒变绿勾 ✅ 后，立刻看你的手机微信！
-
-<details>
-<summary>👉 如果不想手动改两处文字，点这里展开【已改好的完整 fetch_daily.py】直接全选覆盖</summary>
-
-```python
 import os
 import json
 import xml.etree.ElementTree as ET
@@ -204,6 +186,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-```
-
-</details>
