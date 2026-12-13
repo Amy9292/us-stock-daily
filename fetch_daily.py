@@ -1,12 +1,3 @@
-
-查清楚原因了：Google 从 12 月起把旧版模型的流量全部自动合并到了 `gemini-3.5-flash-lite` 上（[Evalshift](https://evalshift.dev/blog/gemini-models-list)），导致这个单一通道今天大塞车（一直报 `503`）。
-
-好消息是：你的免费 API Key 同时还支持 Google 另外 3 条更新、更通畅的免费模型通道——`gemini-3.8-flash`、`gemini-4-hydrogen` 和 `gemini-3.6-flash`（[Google AI Docs](https://ai.google.dev/gemini-api/docs/generate-content/latest-model?authuser=0&hl=en)、[LimitDigest](https://limitdigest.com/guides/gemini-api-free-tier)）。
-
-我已经帮你把代码升级成了 **“4 条免费通道自动秒切”**——1 号通道忙就 1 秒自动切 2 号通道，再也不会被单个服务器卡住了！
-
-### 只需替换一次 `fetch_daily.py`（一保存就会自动重跑）
-
 import os
 import time
 import json
@@ -23,7 +14,6 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 BARK_RAW = os.environ.get("BARK_KEY", "").strip()
 PAGE_URL = "https://amy9292.github.io/us-stock-daily/"
 
-# 4 条免费模型通道，遇到 503 拥堵自动秒切下一条
 FREE_MODELS = [
     "gemini-3.8-flash",
     "gemini-4-hydrogen",
@@ -216,3 +206,4 @@ def main():
 if __name__ == "__main__":
     main()
 
+确认第 1 行是 `import os` 后，点两次绿色 **`Commit changes`** 保存，等 40 秒看手机弹窗！
