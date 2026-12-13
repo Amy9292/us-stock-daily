@@ -1,10 +1,12 @@
 name: Daily US Stock Digest
 
 on:
+  push:
+    paths-ignore:
+      - 'data.json'
   schedule:
-    # 每天 UTC 15:00 运行 = 美西冬令时 (PST) 早上 7:00 AM（夏令时期间为 8:00 AM）
     - cron: '0 15 * * *'
-  workflow_dispatch: # 允许随时手动点击按钮立刻测试推送
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -24,10 +26,10 @@ jobs:
       - name: Install dependencies
         run: pip install -U google-genai yfinance requests
 
-      - name: Fetch news, analyze & push to WeChat
+      - name: Fetch news, analyze & push to iPhone
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          BARK_KEY: ${{ secrets.BARK_KEY }}
         run: python fetch_daily.py
 
       - name: Save updated data.json to website
