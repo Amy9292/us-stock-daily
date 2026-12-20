@@ -3,187 +3,683 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>冷静美股 · 每日脱水排雷日报</title>
+  <title>冷静美股 · 每日脱水新闻与反追高看板</title>
   <style>
     :root {
-      --bg:#f4f6f9; --card:#fff; --text:#1e293b; --muted:#64748b; --border:#e2e8f0;
-      --primary:#2563eb; --primary-soft:#eff6ff;
-      --green:#16a34a; --green-bg:#dcfce7; --amber:#d97706; --amber-bg:#fef3c7; --red:#dc2626; --red-bg:#fee2e2;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #0f172a;
+      --blue: #2563eb;
+      --blue-bg: #eff6ff;
+      --green: #15803d;
+      --green-bg: #dcfce7;
+      --amber: #b45309;
+      --amber-bg: #fef3c7;
+      --red: #b91c1c;
+      --red-bg: #fee2e2;
     }
-    * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); line-height:1.5; padding-bottom:36px; }
-    header { background:var(--card); border-bottom:1px solid var(--border); padding:14px 16px; position:sticky; top:0; z-index:10; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
-    .brand h1 { font-size:17px; font-weight:800; }
-    .brand p { font-size:12px; color:var(--muted); }
-    .pill { font-size:12px; background:#f1f5f9; padding:5px 10px; border-radius:999px; border:1px solid var(--border); }
-    .container { max-width:1140px; margin:14px auto 0; padding:0 12px; display:grid; grid-template-columns:360px 1fr; gap:14px; align-items:start; }
-    @media (max-width:860px) { .container { grid-template-columns:1fr; } }
-    .panel { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:15px; }
-    .panel-title { font-size:15px; font-weight:700; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; }
-    .panel-sub { font-size:12px; color:var(--muted); margin-bottom:12px; }
-    .news-list { display:flex; flex-direction:column; gap:10px; }
-    .news-item { border:1.5px solid var(--border); border-radius:11px; padding:11px; cursor:pointer; transition:0.15s; }
-    .news-item.selected { border-color:var(--primary); background:var(--primary-soft); }
-    .news-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; }
-    .ticker { font-weight:700; font-size:12px; background:#1e293b; color:#fff; padding:2px 7px; border-radius:5px; }
-    .tag { font-size:11px; padding:2px 8px; border-radius:999px; font-weight:600; }
-    .tag-green { background:var(--green-bg); color:var(--green); }
-    .tag-amber { background:var(--amber-bg); color:var(--amber); }
-    .tag-red { background:var(--red-bg); color:var(--red); }
-    .headline { font-size:13.5px; font-weight:600; margin-bottom:4px; }
-    .takeaway { font-size:12px; color:var(--muted); }
-    .report-head { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border); margin-bottom:14px; }
-    .up { color:var(--green); font-weight:700; }
-    .down { color:var(--red); font-weight:700; }
-    .verdict { padding:6px 12px; border-radius:9px; font-size:12.5px; font-weight:700; }
-    .dehydrate { background:#f8fafc; border-left:4px solid var(--primary); padding:11px 13px; border-radius:8px; margin-bottom:14px; font-size:13px; }
-    .metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
-    @media (max-width:600px) { .metrics { grid-template-columns:1fr; } }
-    .m-card { border:1px solid var(--border); border-radius:10px; padding:10px; background:#fcfcfd; }
-    .m-name { font-size:11.5px; color:var(--muted); }
-    .m-val { font-size:16px; font-weight:800; margin:3px 0; }
-    .m-note { font-size:11.5px; color:#475569; }
-    .cold-box { background:#fffbeb; border:1px solid #fde68a; border-radius:11px; padding:13px 15px; margin-bottom:14px; }
-    .cold-box h4 { font-size:13.5px; color:#92400e; margin-bottom:7px; }
-    .cold-box ol { padding-left:18px; font-size:13px; color:#78350f; display:flex; flex-direction:column; gap:5px; }
-    .plan-box { background:#f0fdf4; border:1px solid #bbf7d0; border-radius:11px; padding:13px 15px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
-    .plan-box h4 { font-size:13.5px; color:#166534; margin-bottom:3px; }
-    .plan-box p { font-size:12.5px; color:#15803d; }
-    .btn { background:var(--primary); color:#fff; border:none; padding:8px 13px; border-radius:8px; font-size:12.5px; font-weight:600; cursor:pointer; }
-    .btn:disabled { background:#94a3b8; cursor:not-allowed; }
-    table { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:8px; }
-    th, td { text-align:left; padding:8px 5px; border-bottom:1px solid #f1f5f9; }
-    th { color:var(--muted); font-size:11.5px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding-bottom: 40px;
+    }
+    header {
+      background: var(--accent);
+      color: #fff;
+      padding: 18px 20px;
+    }
+    .header-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.3px; }
+    .brand p { font-size: 0.82rem; color: #94a3b8; margin-top: 2px; }
+    .update-pill {
+      font-size: 0.78rem;
+      background: rgba(255,255,255,0.12);
+      padding: 5px 12px;
+      border-radius: 999px;
+      color: #e2e8f0;
+    }
+
+    .container { max-width: 1180px; margin: 16px auto 0; padding: 0 16px; }
+
+    /* 大盘与恐慌温度计 */
+    .thermometer {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .thermo-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .thermo-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+    .up { color: #16a34a; }
+    .down { color: #dc2626; }
+    .thermo-advice {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* 板块切换栏 */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    /* 左侧新闻股票列表 */
+    .news-list { display: flex; flex-direction: column; gap: 10px; }
+    .section-divider {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 6px 4px 2px;
+      letter-spacing: 0.5px;
+    }
+    .news-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .news-card:hover { border-color: #94a3b8; }
+    .news-card.active {
+      border-color: var(--blue);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12);
+      background: #fcfdff;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .ticker-group { display: flex; align-items: center; gap: 6px; }
+    .ticker-badge {
+      font-weight: 800;
+      font-size: 0.96rem;
+      color: var(--accent);
+    }
+    .sector-pill {
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 600;
+    }
+    .tag-pill {
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .tag-green { background: var(--green-bg); color: var(--green); }
+    .tag-amber { background: var(--amber-bg); color: var(--amber); }
+    .tag-red { background: var(--red-bg); color: var(--red); }
+
+    .earn-warn-mini {
+      display: inline-block;
+      margin-bottom: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: #fff1f2;
+      color: #be123c;
+      border: 1px solid #fecdd3;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .card-headline { font-size: 0.92rem; font-weight: 600; margin-bottom: 7px; line-height: 1.45; }
+    .card-metrics {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.77rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* 右侧详情排雷面板 */
+    .detail-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      position: sticky;
+      top: 16px;
+    }
+    @media (max-width: 860px) {
+      .detail-panel { position: static; padding: 18px; }
+    }
+    .earn-banner {
+      background: #fff1f2;
+      border: 1.5px solid #fda4af;
+      color: #9f1239;
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .detail-title h2 { font-size: 1.35rem; font-weight: 800; }
+    .detail-title p { font-size: 0.86rem; color: var(--muted); }
+    .verdict-badge {
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: #f1f5f9;
+    }
+
+    /* 4格指标 + 52周位置条 */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 15px 0 12px;
+    }
+    @media (max-width: 600px) {
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .metric-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .metric-label { font-size: 0.74rem; color: var(--muted); }
+    .metric-val { font-size: 1.02rem; font-weight: 700; margin-top: 2px; }
+
+    .range-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      margin-bottom: 16px;
+    }
+    .range-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 7px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .range-track {
+      height: 8px;
+      background: linear-gradient(90deg, #bbf7d0 0%, #fde68a 60%, #fecaca 100%);
+      border-radius: 999px;
+      position: relative;
+      margin: 6px 0;
+    }
+    .range-dot {
+      width: 14px;
+      height: 14px;
+      background: var(--accent);
+      border: 2.5px solid #fff;
+      border-radius: 50%;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    /* 英文报道 AI 中文精译 */
+    .translation-box {
+      background: var(--blue-bg);
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 15px 16px;
+      margin-bottom: 16px;
+    }
+    .trans-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .trans-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #1e40af;
+    }
+    .orig-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--blue);
+      text-decoration: none;
+      padding: 5px 11px;
+      border-radius: 8px;
+    }
+    .orig-link:hover { opacity: 0.92; }
+    .en-headline {
+      font-size: 0.8rem;
+      color: #475569;
+      font-style: italic;
+      margin-bottom: 9px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed #bfdbfe;
+    }
+    .trans-body {
+      font-size: 0.9rem;
+      color: #1e293b;
+      white-space: pre-line;
+      line-height: 1.7;
+    }
+
+    .block { margin-bottom: 16px; }
+    .block h3 { font-size: 0.92rem; margin-bottom: 8px; color: var(--accent); }
+    .dehydrated-box {
+      background: #f8fafc;
+      border-left: 4px solid var(--accent);
+      padding: 12px 14px;
+      border-radius: 0 10px 10px 0;
+      font-size: 0.9rem;
+    }
+    .cold-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .cold-list li {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      color: #78350f;
+    }
+    .action-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .action-box h4 { font-size: 0.92rem; color: #166534; margin-bottom: 5px; }
+    .action-box p { font-size: 0.87rem; color: #14532d; }
+    .wait-pill {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #dcfce7;
+      color: #166534;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .back-top-btn {
+      display: none;
+      margin-top: 14px;
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+    @media (max-width: 860px) {
+      .back-top-btn { display: block; }
+    }
+    .disclaimer {
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 26px;
+    }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">
-      <h1>🧊 冷静美股 · 每日脱水排雷</h1>
-      <p>美股绿涨红跌 · 先筛真价值新闻，再泼冷水防追高</p>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>🧊 冷静美股 · 脱水新闻与客观排雷看板</h1>
+        <p>附一手英文报道原文 & AI 中文精译 · 先看位置与风险，拒绝盲目追高</p>
+      </div>
+      <div class="update-pill" id="updated-at">正在同步今日早报...</div>
     </div>
-    <span class="pill" id="updateTime">正在加载最新日报...</span>
   </header>
 
   <div class="container">
-    <div class="panel">
-      <div class="panel-title"><span>① 今日精选高价值新闻</span></div>
-      <p class="panel-sub">已自动剔除标题党与喊单噪音，点击卡片查看排雷报告：</p>
-      <div class="news-list" id="newsList"></div>
-    </div>
+    <div class="thermometer" id="thermometer" style="display:none;"></div>
 
-    <div>
-      <div class="panel" id="reportPanel"></div>
-      <div class="panel" style="margin-top:14px;">
-        <div class="panel-title"><span>🛡️ 我的冷静观察池</span></div>
-        <p class="panel-sub">好新闻不等于现价追高，记录你的等待条件：</p>
-        <div id="watchBox"></div>
+    <div class="tabs" id="sector-tabs"></div>
+
+    <div class="grid">
+      <div class="news-list" id="news-list"></div>
+      <div class="detail-panel" id="detail-panel">
+        <p style="color:var(--muted);">正在加载今日脱水排雷数据...</p>
       </div>
     </div>
+
+    <p class="disclaimer">免责声明：本看板数据由程序自动抓取公开财经报道与行情生成，仅供美股新手学习排雷与防追高参考，不构成任何投资买卖建议。</p>
   </div>
 
   <script>
-    let items = [];
-    let selectedIdx = 0;
-    let watchlist = JSON.parse(localStorage.getItem("us_calm_watch") || "[]");
+    let allItems = [];
+    let currentFilter = "all";
+    let selectedTicker = "";
 
-    async function init() {
-      try {
-        const res = await fetch("./data.json?t=" + Date.now());
-        if (!res.ok) throw new Error("no data yet");
-        const data = await res.json();
-        document.getElementById("updateTime").textContent = "更新于：" + data.updated_at;
-        items = data.items || [];
-      } catch (e) {
-        document.getElementById("updateTime").textContent = "首次运行等待生成今日数据（请在 GitHub Actions 点击运行）";
-        items = [{
-          ticker: "NVDA", name: "NVIDIA (首次演示)", price: "$138.00", day_change: "+1.8%", is_up: true,
-          tag: "等待首次自动抓取", tag_level: "green",
-          headline: "网页部署成功！去 GitHub Actions 点一下 Run workflow 即可生成今日真实美股新闻",
-          takeaway: "点击运行后，你的微信也会立即收到今日推送。",
-          dehydrated: "【系统就绪】脚本运行后，这里会自动替换为今天最新的 5 条美股高价值脱水新闻与 Yahoo Finance 真实估值数据。",
-          verdict: "🟢 部署成功 · 待触发首次抓取",
-          gain_20d: "+10.2%", pe: "32.5x", risk_temp: "适中",
-          cold_water: ["触发首次运行后自动生成反方风险 1", "自动生成反方风险 2", "自动生成反方风险 3"],
-          action_title: "下一步：点一下 GitHub Actions 里的 Run workflow",
-          action_desc: "测试成功后，每天美西时间早上 7:00 会自动更新并推送到你的微信。",
-          wait_target: "待自动计算"
-        }];
+    function tagClass(level) {
+      if (level === "green") return "tag-green";
+      if (level === "red") return "tag-red";
+      return "tag-amber";
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderThermometer(market) {
+      const box = document.getElementById("thermometer");
+      if (!market || !market.spy) return;
+      box.style.display = "flex";
+      const spyCls = market.spy.is_up ? "up" : "down";
+      const qqqCls = market.qqq.is_up ? "up" : "down";
+      box.innerHTML = `
+        <div class="thermo-items">
+          <span style="font-size:0.85rem;font-weight:700;">🌡️ 大盘温度计</span>
+          <span class="thermo-chip">标普 SPY ${escapeHtml(market.spy.price)} <b class="${spyCls}">${escapeHtml(market.spy.change)}</b></span>
+          <span class="thermo-chip">纳指 QQQ ${escapeHtml(market.qqq.price)} <b class="${qqqCls}">${escapeHtml(market.qqq.change)}</b></span>
+          <span class="thermo-chip">恐慌 VIX <b>${escapeHtml(market.vix.value)}</b> (${escapeHtml(market.vix.status)})</span>
+        </div>
+        <div class="thermo-advice">💡 ${escapeHtml(market.vix.advice || "")}</div>
+      `;
+    }
+
+    function renderTabs() {
+      const techCnt = allItems.filter(i => i.sector === "tech").length;
+      const otherCnt = allItems.filter(i => i.sector && i.sector !== "tech").length;
+      const tabsEl = document.getElementById("sector-tabs");
+      if (techCnt === 0 && otherCnt === 0) {
+        tabsEl.innerHTML = "";
+        return;
       }
+      const tabs = [
+        { key: "all", label: `全部精选 (${allItems.length})` },
+        { key: "tech", label: `💻 科技与 AI (${techCnt})` },
+        { key: "other", label: `🧭 其他重点板块 (${otherCnt})` }
+      ];
+      tabsEl.innerHTML = tabs.map(t =>
+        `<button class="tab-btn ${currentFilter === t.key ? 'active' : ''}" onclick="setFilter('${t.key}')">${t.label}</button>`
+      ).join("");
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      renderTabs();
       renderList();
-      renderReport();
-      renderWatch();
+    }
+
+    function cardHtml(item) {
+      const active = item.ticker === selectedTicker ? "active" : "";
+      const dayCls = item.is_up ? "up" : "down";
+      const sub = item.sub_sector || (item.sector === "tech" ? "科技" : "综合");
+      const earnHtml = item.earnings_alert
+        ? `<div class="earn-warn-mini">${escapeHtml(item.earnings_alert)}</div>`
+        : "";
+      const fromHigh = item.from_high_pct && item.from_high_pct !== "N/A"
+        ? `距52周高点 ${escapeHtml(item.from_high_pct)}`
+        : `PE ${escapeHtml(item.pe)}`;
+
+      return `
+        <div class="news-card ${active}" onclick="selectStock('${escapeHtml(item.ticker)}', true)">
+          <div class="card-top">
+            <div class="ticker-group">
+              <span class="ticker-badge">${escapeHtml(item.ticker)}</span>
+              <span class="sector-pill">${escapeHtml(sub)}</span>
+            </div>
+            <span class="tag-pill ${tagClass(item.tag_level)}">${escapeHtml(item.tag)}</span>
+          </div>
+          ${earnHtml}
+          <div class="card-headline">${escapeHtml(item.headline)}</div>
+          <div class="card-metrics">
+            <span>${escapeHtml(item.price)} (<b class="${dayCls}">${escapeHtml(item.day_change)}</b>)</span>
+            <span>近20日: <b>${escapeHtml(item.gain_20d)}</b></span>
+            <span>${fromHigh}</span>
+          </div>
+        </div>
+      `;
     }
 
     function renderList() {
-      document.getElementById("newsList").innerHTML = items.map((it, i) => {
-        const cls = it.tag_level === "red" ? "tag-red" : it.tag_level === "amber" ? "tag-amber" : "tag-green";
-        return `<div class="news-item ${i===selectedIdx?'selected':''}" onclick="pick(${i})">
-          <div class="news-top"><span class="ticker">${it.ticker}</span><span class="tag ${cls}">${it.tag}</span></div>
-          <div class="headline">${it.headline}</div>
-          <div class="takeaway">💡 ${it.takeaway}</div>
-        </div>`;
-      }).join("");
+      const listEl = document.getElementById("news-list");
+      const filtered = allItems.filter(i => {
+        if (currentFilter === "tech") return i.sector === "tech";
+        if (currentFilter === "other") return i.sector !== "tech";
+        return true;
+      });
+
+      if (currentFilter === "all" && allItems.some(i => i.sector)) {
+        const tech = filtered.filter(i => i.sector === "tech");
+        const other = filtered.filter(i => i.sector !== "tech");
+        let html = "";
+        if (tech.length) {
+          html += `<div class="section-divider">💻 科技与 AI 板块（${tech.length} 条）</div>` + tech.map(cardHtml).join("");
+        }
+        if (other.length) {
+          html += `<div class="section-divider" style="margin-top:8px;">🧭 其他重点板块（${other.length} 条）</div>` + other.map(cardHtml).join("");
+        }
+        listEl.innerHTML = html;
+      } else {
+        listEl.innerHTML = filtered.map(cardHtml).join("");
+      }
     }
 
-    function pick(i) { selectedIdx = i; renderList(); renderReport(); }
+    function selectStock(ticker, scrollMobile) {
+      const item = allItems.find(i => i.ticker === ticker) || allItems[0];
+      if (!item) return;
+      selectedTicker = item.ticker;
+      history.replaceState(null, "", `#${item.ticker}`);
+      renderList();
 
-    function renderReport() {
-      const it = items[selectedIdx];
-      if (!it) return;
-      const inPool = watchlist.some(w => w.ticker === it.ticker);
-      const vBg = it.tag_level === "red" ? "#fee2e2" : it.tag_level === "amber" ? "#fef3c7" : "#dcfce7";
-      const vCol = it.tag_level === "red" ? "#991b1b" : it.tag_level === "amber" ? "#92400e" : "#166534";
+      const dayCls = item.is_up ? "up" : "down";
+      const earnBanner = item.earnings_alert
+        ? `<div class="earn-banner">${escapeHtml(item.earnings_alert)} —— 财报开奖犹如盲盒，切忌看新闻冲动赌单边！</div>`
+        : "";
 
-      document.getElementById("reportPanel").innerHTML = `
-        <div class="report-head">
-          <div>
-            <h2 style="font-size:19px;">${it.ticker} · ${it.name} <span class="${it.is_up?'up':'down'}" style="font-size:14px;">${it.price} (${it.day_change})</span></h2>
-            <div style="font-size:12px;color:var(--muted);margin-top:3px;">关联事件：${it.headline}</div>
+      const hasRange = item.high_52w && item.high_52w !== "N/A";
+      const posPct = typeof item.pos_52w_pct === "number" ? item.pos_52w_pct : 50;
+      const rangeHtml = hasRange ? `
+        <div class="range-card">
+          <div class="range-top">
+            <span>📏 52周股价所处位置：<b>${escapeHtml(item.range_label || "")}</b></span>
+            <span>距 52 周最高点：<b>${escapeHtml(item.from_high_pct)}</b></span>
           </div>
-          <div class="verdict" style="background:${vBg};color:${vCol};">${it.verdict}</div>
-        </div>
-        <div class="dehydrate">${it.dehydrated}</div>
-        <div class="metrics">
-          <div class="m-card"><div class="m-name">近 20 日涨跌 (防追高)</div><div class="m-val">${it.gain_20d}</div><div class="m-note">超过 +25% 需高度警惕追高接盘</div></div>
-          <div class="m-card"><div class="m-name">市盈率 (Forward/TTM PE)</div><div class="m-val">${it.pe}</div><div class="m-note">衡量当前股价透支了多少预期</div></div>
-          <div class="m-card"><div class="m-name">追高风险评级</div><div class="m-val">${it.risk_temp}</div><div class="m-note">结合短期涨幅与估值综合判定</div></div>
-        </div>
-        <div class="cold-box">
-          <h4>🧊 AI 反方风控官 · 买前必泼 3 盆冷水</h4>
-          <ol>${(it.cold_water||[]).map(c=>`<li>${c}</li>`).join("")}</ol>
-        </div>
-        <div class="plan-box">
-          <div style="flex:1;min-width:200px;">
-            <h4>🧭 ${it.action_title}</h4>
-            <p>${it.action_desc}</p>
+          <div class="range-track">
+            <div class="range-dot" style="left:${posPct}%;"></div>
           </div>
-          <button class="btn" ${inPool?'disabled':''} onclick="addWatch()">${inPool?'✅ 已在观察池':'+ 加入冷静观察池'}</button>
-        </div>`;
+          <div class="range-labels">
+            <span>52周最低 ${escapeHtml(item.low_52w)}</span>
+            <span>当前 ${escapeHtml(item.price)}（${posPct}% 分位）</span>
+            <span>52周最高 ${escapeHtml(item.high_52w)}</span>
+          </div>
+        </div>
+      ` : "";
+
+      const hasTranslation = item.cn_translation || item.source_url;
+      const transHtml = hasTranslation ? `
+        <div class="translation-box">
+          <div class="trans-header">
+            <span class="trans-title">📖 英文报道 · AI 中文精译</span>
+            ${item.source_url ? `<a class="orig-link" href="${escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer">🇺🇸 阅读 ${escapeHtml(item.source_name || "英文")} 原文 ↗</a>` : ""}
+          </div>
+          ${item.en_title ? `<div class="en-headline">原标题：${escapeHtml(item.en_title)}</div>` : ""}
+          <div class="trans-body">${escapeHtml(item.cn_translation || "请点击右上角按钮查看英文原报道。")}</div>
+        </div>
+      ` : "";
+
+      const coldItems = (item.cold_water || []).map(c => `<li>⚠️ ${escapeHtml(c)}</li>`).join("");
+
+      document.getElementById("detail-panel").innerHTML = `
+        ${earnBanner}
+        <div class="detail-header">
+          <div class="detail-title">
+            <h2>${escapeHtml(item.ticker)} · ${escapeHtml(item.name)}</h2>
+            <p>💡 ${escapeHtml(item.takeaway)}</p>
+          </div>
+          <div class="verdict-badge">${escapeHtml(item.verdict)}</div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">最新收盘价</div>
+            <div class="metric-val">${escapeHtml(item.price)} <span class="${dayCls}" style="font-size:0.84rem;">${escapeHtml(item.day_change)}</span></div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">近 20 交易日涨跌</div>
+            <div class="metric-val">${escapeHtml(item.gain_20d)}</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">市盈率 (PE)</div>
+            <div class="metric-val">${escapeHtml(item.pe)}</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">追高风险水温</div>
+            <div class="metric-val" style="font-size:0.9rem;">${escapeHtml(item.risk_temp)}</div>
+          </div>
+        </div>
+
+        ${rangeHtml}
+        ${transHtml}
+
+        <div class="block">
+          <h3>🧊 脱水本质还原</h3>
+          <div class="dehydrated-box">${escapeHtml(item.dehydrated)}</div>
+        </div>
+
+        <div class="block">
+          <h3>🚿 独立风控官 · 3 条泼冷水排雷</h3>
+          <ul class="cold-list">${coldItems}</ul>
+        </div>
+
+        <div class="action-box">
+          <h4>🛡️ 新手冷静纪律：${escapeHtml(item.action_title)}</h4>
+          <p>${escapeHtml(item.action_desc)}</p>
+          <span class="wait-pill">⏳ 观察锚点：${escapeHtml(item.wait_target)}</span>
+        </div>
+
+        <button class="back-top-btn" onclick="window.scrollTo({top:0, behavior:'smooth'})">⬆️ 返回顶部股票列表</button>
+      `;
+
+      if (scrollMobile && window.innerWidth <= 860) {
+        document.getElementById("detail-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     }
 
-    function addWatch() {
-      const it = items[selectedIdx];
-      if (!it || watchlist.some(w => w.ticker === it.ticker)) return;
-      watchlist.unshift({ ticker: it.ticker, price: it.price, wait: it.wait_target, verdict: it.verdict });
-      localStorage.setItem("us_calm_watch", JSON.stringify(watchlist));
-      renderReport(); renderWatch();
+    async function init() {
+      try {
+        const resp = await fetch("./data.json?t=" + Date.now());
+        const data = await resp.json();
+        document.getElementById("updated-at").textContent = "更新于 " + (data.updated_at || "今日");
+        if (data.market) renderThermometer(data.market);
+        allItems = data.items || [];
+        renderTabs();
+
+        const hashTicker = (location.hash || "").replace("#", "").toUpperCase();
+        const hit = allItems.find(i => i.ticker === hashTicker);
+        if (hit) {
+          selectStock(hit.ticker, true);
+        } else if (allItems.length > 0) {
+          selectStock(allItems[0].ticker, false);
+        }
+      } catch (e) {
+        document.getElementById("detail-panel").innerHTML = "<p>数据正在生成中，请稍后刷新页面。</p>";
+      }
     }
 
-    function delWatch(t) {
-      watchlist = watchlist.filter(w => w.ticker !== t);
-      localStorage.setItem("us_calm_watch", JSON.stringify(watchlist));
-      renderReport(); renderWatch();
-    }
+    window.addEventListener("hashchange", () => {
+      const t = (location.hash || "").replace("#", "").toUpperCase();
+      if (allItems.some(i => i.ticker === t)) selectStock(t, true);
+    });
 
-    function renderWatch() {
-      const box = document.getElementById("watchBox");
-      if (!watchlist.length) { box.innerHTML = `<div style="font-size:12.5px;color:var(--muted);">暂无记录，点击上方按钮可把心仪标的放进来冷静观察。</div>`; return; }
-      box.innerHTML = `<table><thead><tr><th>代码</th><th>记录时价格</th><th>冷静等待条件</th><th>操作</th></tr></thead><tbody>
-        ${watchlist.map(w=>`<tr><td><strong>${w.ticker}</strong></td><td>${w.price}</td><td style="color:var(--primary);font-weight:600;">${w.wait}</td>
-        <td><a href="javascript:void(0)" onclick="delWatch('${w.ticker}')" style="color:#dc2626;text-decoration:none;">移除</a></td></tr>`).join("")}
-      </tbody></table>`;
-    }
     init();
   </script>
 </body>
