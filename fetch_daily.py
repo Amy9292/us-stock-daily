@@ -14,6 +14,7 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 BARK_RAW = os.environ.get("BARK_KEY", "").strip()
 PAGE_URL = "https://amy9292.github.io/us-stock-daily/"
 
+# 4 条免费模型通道，遇到 503 拥堵自动秒切下一条
 FREE_MODELS = [
     "gemini-3.8-flash",
     "gemini-4-hydrogen",
