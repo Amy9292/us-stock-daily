@@ -1,3 +1,4 @@
+
 import os
 import re
 import time
@@ -25,7 +26,7 @@ FREE_MODELS = [
     "gemini-2.5-flash",
 ]
 
-# 分板块权威财经源（CNBC 官方频道 + Yahoo 重点板块标的池）
+# 分板块主流财经媒体源（CNBC 官方频道 + Yahoo 重点板块标的池）
 RSS_FEEDS = [
     {"url": "https://www.cnbc.com/id/19854910/device/rss/rss.html", "source": "CNBC Tech", "hint": "tech"},
     {"url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=NVDA,AAPL,MSFT,AMZN,GOOGL,META,TSLA,AVGO,AMD,TSM,PLTR,NFLX,CRM,ORCL,MU,INTC,ARM,QCOM,CRWD,UBER&region=US&lang=en-US", "source": "Yahoo Finance", "hint": "tech"},
@@ -88,13 +89,13 @@ def detect_source_name(url, default_name):
     host = urlparse(url).netloc.lower().replace("www.", "")
     mapping = {
         "cnbc.com": "CNBC",
-        "finance.yahoo.com": "Yahoo Finance",
-        "reuters.com": "Reuters",
+        "finance.yahoo.com": "Yahoo财经",
+        "reuters.com": "路透社",
         "marketwatch.com": "MarketWatch",
-        "barrons.com": "Barron's",
-        "wsj.com": "WSJ",
-        "bloomberg.com": "Bloomberg",
-        "apnews.com": "AP News",
+        "barrons.com": "巴伦周刊",
+        "wsj.com": "华尔街日报",
+        "bloomberg.com": "彭博",
+        "apnews.com": "美联社",
     }
     for domain, label in mapping.items():
         if domain in host:
@@ -146,7 +147,7 @@ def get_market_thermometer():
     out = {
         "spy": {"price": "N/A", "change": "0.0%", "is_up": True},
         "qqq": {"price": "N/A", "change": "0.0%", "is_up": True},
-        "vix": {"value": "N/A", "change": "0.0%", "status": "🟢 情绪平稳", "level": "green", "advice": "市场波动正常，聚焦个股估值与位置"},
+        "vix": {"value": "N/A", "change": "0.0%", "status": "🟢 情绪平稳", "level": "green", "advice": "大盘整体平稳，主要看个股自己贵不贵"},
         "push_line": "🌡️ 大盘温度计加载中"
     }
     try:
@@ -164,11 +165,11 @@ def get_market_thermometer():
             v_prev = float(hv["Close"].iloc[-2])
             v_pct = (v_last - v_prev) / v_prev * 100
             if v_last >= 25:
-                status, level, advice = "🔴 市场恐慌", "red", "VIX高企、全场杀估值，任何利好都严禁追高"
+                status, level, advice = "🔴 市场恐慌", "red", "市场正在气头上、跌多涨少，有好消息也别急着冲"
             elif v_last >= 18:
-                status, level, advice = "🟡 波动升温", "amber", "大盘分歧加大，追涨极易挨套，宜等回踩企稳"
+                status, level, advice = "🟡 波动偏大", "amber", "大盘分歧挺大，追涨很容易挂在半空"
             else:
-                status, level, advice = "🟢 情绪平稳", "green", "大盘情绪平稳，重点排查个股自身高估与财报雷"
+                status, level, advice = "🟢 情绪平稳", "green", "大盘整体平稳，主要看个股自己贵不贵、位置高不高"
             out["vix"] = {
                 "value": f"{v_last:.1f}",
                 "change": f"{v_pct:+.1f}%",
@@ -234,7 +235,7 @@ def fetch_article_excerpt(url, fallback_summary):
                 return f"{parser.meta_desc}\n{fallback_summary}".strip()
     except Exception as e:
         print(f"Article fetch fallback ({url[:45]}...):", e)
-    return fallback_summary or "（外媒原文含访问限制，请依据标题与导语翻译）"
+    return fallback_summary or "（原文设有访问限制，请根据标题与导语编译）"
 
 
 def select_news_by_sector(client, articles):
@@ -243,17 +244,17 @@ def select_news_by_sector(client, articles):
         lines.append(f"[{a['id']}] ({a['source']} | {a['hint']}) {a['title']} — {a['summary'][:140]}")
     news_block = "\n".join(lines)
 
-    prompt = f"""你是严谨的美股买方分析师，帮新手从今日英文财经报道中筛选真正靠谱、有实质价值的个股新闻（如财报业绩、重大合同、监管动作、核心产品进展、机构评级变化或高热度排雷），剔除无实质内容的凑数软文。
+    prompt = f"""你是《华尔街见闻》和《晚点 LatePost》的早报主编，负责从今日英文财经报道中挑出真正有具体事件、有看点的美股新闻（比如发财报、签大单、新产品发布、高管变动、监管调查、大行调评级等），剔除泛泛而谈的凑数评论。
 
-请按两个板块动态筛选（根据今日新闻实际质量决定条数，宁缺毋滥，不要硬凑固定数字，且股票代码不可重复）：
-1. "tech"（科技与AI板块：涵盖七巨头、芯片半导体、AI软件云服务、智能硬件等）：选出 **5 到 10 条**；
-2. "other"（其他重点板块：涵盖医药生物、消费零售、金融加密、能源工业、交运军工等）：根据今日实际新闻选出 **3 到 5 条**。
+请按两个板块动态挑选（看当天新闻质量决定条数，宁缺毋滥，不硬凑数，且同一只股票不要重复选）：
+1. "tech"（科技与AI板块：七巨头、芯片半导体、云计算、AI软件、智能硬件等）：选 **5 到 10 条**；
+2. "other"（其他重点板块：医药、消费零售、金融、能源、工业制造、航空等）：根据当天实际选 **3 到 5 条**。
 
-只输出严格 JSON 数组，每项必须包含：
-- "id": 对应新闻编号整数（必须来自下方列表真实的 [id]）
-- "ticker": 对应美股大写代码（如 "NVDA", "LLY", "COST"，只填单只最核心关联美股）
+只输出严格 JSON 数组，每项包含：
+- "id": 新闻编号整数（必须来自下方列表真实的 [id]）
+- "ticker": 最核心关联的单只美股大写代码（如 "NVDA", "LLY", "COST"）
 - "sector": 只能填 "tech" 或 "other"
-- "sub_sector": 2~4字细分行业（如 "AI芯片"、"云计算"、"医药生物"、"消费零售"、"金融"、"能源"）
+- "sub_sector": 2~4字行业名（如 "芯片"、"AI软件"、"医药"、"零售"、"金融"、"能源"）
 
 候选新闻列表：
 {news_block}
@@ -278,7 +279,7 @@ def select_news_by_sector(client, articles):
         item = {
             "ticker": ticker,
             "sector": sec,
-            "sub_sector": str(p.get("sub_sector") or ("科技AI" if sec == "tech" else "综合")).strip()[:6],
+            "sub_sector": str(p.get("sub_sector") or ("科技" if sec == "tech" else "综合")).strip()[:6],
             "en_title": art["title"],
             "source_name": art["source"],
             "source_url": art["link"],
@@ -323,11 +324,11 @@ def get_upcoming_earnings_alert(tk, fast_info, today_pt):
         days = future_days[0]
         target_d = today_pt.fromordinal(today_pt.toordinal() + days).strftime("%m/%d")
         if days == 0:
-            return "⚠️ 今日发财报 · 极高波动慎赌", 0
+            return "⚠️ 今天发财报 · 波动极大别赌", 0
         if days == 1:
-            return f"⚠️ 明日发财报 ({target_d}) · 新手慎赌", 1
+            return f"⚠️ 明天发财报 ({target_d}) · 别急着赌业绩", 1
         if days <= 7:
-            return f"⚠️ {days}天后发财报 ({target_d}) · 新手慎赌", days
+            return f"⚠️ {days}天后发财报 ({target_d}) · 小心财报波动", days
     return "", None
 
 
@@ -365,9 +366,9 @@ def get_stock_metrics(ticker, today_pt):
             pos_pct = max(0, min(100, pos_pct))
 
             if from_high >= -8:
-                r_label = "高位山顶区"
+                r_label = "一年高点附近"
             elif from_high >= -25:
-                r_label = "中位半山腰"
+                r_label = "半山腰位置"
             else:
                 r_label = "年内低位区"
 
@@ -410,31 +411,41 @@ def build_full_reports(client, picked_list, today_pt):
     batch_size = 5
     for idx in range(0, len(enriched), batch_size):
         batch = enriched[idx:idx + batch_size]
-        prompt = f"""你是美股“反追高独立风控官”兼资深财经编译，面向美股新手。
-请根据以下美股的【英文原报道节选】与【真实客观行情数据】，忠实翻译英文原报道核心内容，并生成客观泼冷水排雷报告。
+        prompt = f"""你现在是《华尔街见闻》早报和《36氪 / 晚点 LatePost》的资深中文编辑，同时也是个说话实在、帮朋友看盘把关的老股民。
+请根据输入数据里的【英文原报道节选】和【真实行情数据】，把新闻写成自然、接地气的中文财经早报，并给出实在的盘面风险提醒。
 
-风控硬性规则：
-1. 若近20日涨幅超过 +18%、或处于“高位山顶区”且市盈率极高/亏损，必须亮黄灯或红灯提醒严禁追高；
-2. 若 earnings_alert 不为空（7天内即将发财报），必须在风险提示里专门警告“财报前夕切忌盲目赌业绩”。
+【写作铁律：彻底去掉 AI 味】
+1. 说人话、用短句：像真人记者写早报一样，直接写“谁、干了什么、多少钱、为什么”，把英文长难句拆成顺口的中文，严禁欧化翻译腔。
+2. 禁用 AI 套话黑名单（一个字都不许出现）：严禁使用“彰显、赋能、硬核、催化、护城河、引发广泛关注、释放积极信号、注入强劲动能、标志着、旨在、在…背景下、获利盘回吐、短期承压、切忌盲目追高、保持理性、值得持续关注”。
+3. 盘面点评要接地气：别喊口号、别说教。结合这只票近20天涨跌、离一年最高点有多近、市盈率贵不贵、是不是快发财报了，像朋友聊天一样点出具体矛盾。
+   - 若近20天涨幅超过 +18%，或者在“一年高点附近”且估值很贵/亏损，明确亮黄灯或红灯提醒别在这时候凑热闹；
+   - 若 earnings_alert 不为空（7天内要发财报），提醒快发财报了别拿真金白银赌开奖。
+
+【文风正反对比参考】
+- ❌ 严禁写的 AI 腔：博通斩获云巨头订单，彰显其在AI领域的领先地位，引发市场关注。鉴于近期涨幅较大，需警惕获利盘回吐风险，建议新手切忌盲目追高。
+- ✅ 我们要的真人早报风：
+  标题：博通又拿下一家云巨头大单，明年AI芯片预计多卖100亿美元
+  推送快讯：博通在电话会上透露，刚拿下第四家北美大型云厂商的定制AI芯片订单。摩根士丹利算了一笔账，这笔单子明年能多带来约100亿美元收入，顺手把目标价从210美元调高到了250美元。
+  盘面大白话：单子确实够大，但博通这20天已经抢跑涨了24%，股价就在一年最高点附近晃悠。好消息出来大资金反而容易趁机卖票套现，现在冲进去容易接盘。
 
 输入数据：
 {json.dumps(batch, ensure_ascii=False)}
 
 请输出严格 JSON 数组（与输入股票一一对应），每项必须包含以下字段：
 - "ticker": 股票代码
-- "tag": 4~6字定性标签（如 "硬核业绩催化" / "山顶过热预警" / "财报前夕高危"）
+- "tag": 3~5字接地气短标签（如 "签下大单" / "财报超预期" / "刚涨太多" / "大行砍目标价" / "快发财报"）
 - "tag_level": "green" 或 "amber" 或 "red"
-- "headline": 中文新闻标题（24字内，准确客观）
-- "cn_push_digest": 供手机通知直接阅读的【AI中文浓缩译文】（55~75字，忠实翻译英文报道里的核心事实、关键数字或机构结论，不要空话）
-- "cn_translation": 供网页阅读的【英文原报道 AI 中文精译】（180~260字，分2段，用换行符 \\n\\n 分隔，完整忠实还原英文原文的事件背景、核心数据、涉及机构及各方表态）
-- "takeaway": 一句话大白话点透本质（22字内）
-- "dehydrated": "【脱水真相】..."（60字左右，区分真业绩改善还是纯情绪炒作）
-- "verdict": 结论徽章（如 "🟢 基本面扎实 · 等回调" / "🟡 短期过热 · 忌追高" / "🔴 高危博弈 · 建议回避"）
-- "risk_temp": 追高水温（如 "低 · 估值位置温和" / "偏高 · 位于山顶区" / "极高 · 临近财报易双杀"）
-- "cold_water": 包含 3 条具体反方风险的字符串数组（专门给新手泼冷水挑刺）
-- "action_title": 理性应对策略标题（18字内）
-- "action_desc": 给新手的操作纪律建议（50字左右，不构成直接买卖指令）
-- "wait_target": 建议冷静观察的条件（15字内，如 "等财报落地企稳再看"）
+- "headline": 接地气的新闻标题（24字内，像36氪/华尔街见闻早报标题，有主语有具体事，别用文绉绉的词）
+- "cn_push_digest": 供手机锁屏直接读的早报快讯（60~85字，两三句顺口的话把英文报道里发生了啥、关键数字或原因讲明白，只讲新闻事实，不要在结尾加投资说教）
+- "cn_translation": 供网页阅读的【英文报道中文编译】（180~260字，分2段，用换行符 \\n\\n 分隔。按中文新闻稿习惯自然重写英文报道里的来龙去脉、核心数字、机构观点和人物原话，彻底去掉英文翻译腔）
+- "takeaway": 一句话大白话点透这事儿对股价意味着什么（22字内）
+- "dehydrated": 用实在的大白话聊透：这事到底是真能帮公司多赚钱，还是光赚个吆喝？（50~70字，不要加【脱水真相】前缀）
+- "verdict": 简短盘面结论（如 "🟢 消息实在 · 等回调看" / "🟡 刚涨一大波 · 别急着追" / "🔴 位置高风险大 · 先躲开"）
+- "risk_temp": 现价位置水温（如 "不高 · 还在半山腰" / "偏烫 · 就在一年高点附近" / "很烫 · 快发财报波动大"）
+- "cold_water": 包含 3 条具体隐患的字符串数组（大白话写出这只票眼下最可能让人亏钱的3个具体槽点，别写万金油废话）
+- "action_title": 一句实在的应对建议（16字内，如 "好消息看戏就好，别抢着买单"）
+- "action_desc": 像老股民朋友一样交代两句怎么看这只票（45~60字，实在自然，不说教）
+- "wait_target": 什么时候再看比较稳妥（15字内，如 "等回踩喘口气再看" / "等财报发完落地再说"）
 """
         raw_chunk = ensure_list(generate_json_with_fallback(client, prompt))
         for r in raw_chunk:
@@ -463,32 +474,32 @@ def build_full_reports(client, picked_list, today_pt):
             "pos_52w_pct": item["pos_52w_pct"],
             "range_label": item["range_label"],
             "earnings_alert": item["earnings_alert"],
-            "tag": r.get("tag", "重点跟踪"),
+            "tag": r.get("tag", "最新动态"),
             "tag_level": r.get("tag_level", "amber"),
             "headline": r.get("headline", item["en_title"][:28]),
             "cn_push_digest": r.get("cn_push_digest", item["rss_summary"][:80] or item["en_title"]),
             "cn_translation": r.get("cn_translation", item["rss_summary"] or item["en_title"]),
-            "takeaway": r.get("takeaway", "先看位置与估值，拒绝盲目追涨"),
-            "dehydrated": r.get("dehydrated", "【脱水真相】请结合实际业绩兑现能力与当前股价所处位置理性看待。"),
-            "verdict": r.get("verdict", "🟡 保持冷静观察"),
-            "risk_temp": r.get("risk_temp", "中等"),
-            "cold_water": r.get("cold_water", ["留意短期获利盘回吐风险", "关注后续财报实际兑现情况", "严控仓位避免情绪化追高"]),
-            "action_title": r.get("action_title", "先观察不抢买"),
-            "action_desc": r.get("action_desc", "好新闻不等于好买点，建议结合52周位置与回调企稳情况冷静判断。"),
-            "wait_target": r.get("wait_target", "等情绪降温回踩企稳"),
+            "takeaway": r.get("takeaway", "先看股价在什么位置，别光听消息冲动"),
+            "dehydrated": r.get("dehydrated", "先看这事儿能不能落实到下季度收入上，再对比一下现在的股价是不是已经提前涨过了。"),
+            "verdict": r.get("verdict", "🟡 先观望别急"),
+            "risk_temp": r.get("risk_temp", "适中"),
+            "cold_water": r.get("cold_water", ["先看近20天是不是已经提前涨过一波", "留意消息落地后大资金趁机卖票", "看下季度财报能不能真兑现成收入"]),
+            "action_title": r.get("action_title", "先看戏不急着下手"),
+            "action_desc": r.get("action_desc", "新闻热闹的时候往往买卖点都不划算，结合它在52周里的高低位置，等情绪平复几天再看。"),
+            "wait_target": r.get("wait_target", "等股价回踩站稳再看"),
         })
     return final_items
 
 
 def format_bark_item_md(idx, it):
     prefix = f"[{it['sub_sector']}] " if it["sector"] == "other" else ""
-    earn_tag = f" {it['earnings_alert'].split(' · ')[0]}" if it.get("earnings_alert") else ""
-    verdict_short = it["verdict"].split("·")[0].strip()
+    earn_line = f"\n{it['earnings_alert']}" if it.get("earnings_alert") else ""
     detail_url = f"{PAGE_URL}#{it['ticker']}"
     return (
-        f"**{idx}. {prefix}{it['ticker']}** (`20日 {it['gain_20d']}` | `距高点 {it['from_high_pct']}`) {verdict_short}{earn_tag}\n"
+        f"**{idx}. {prefix}{it['headline']}（{it['ticker']}）**\n"
         f"{it['cn_push_digest']}\n"
-        f"👉 [🇺🇸 {it['source_name']}原文]({it['source_url']}) ｜ [🇨🇳 全文译文&排雷]({detail_url})"
+        f"`现价 {it['price']} ({it['day_change']})` · `20日 {it['gain_20d']}` · `距高点 {it['from_high_pct']}` · {it['verdict']}{earn_line}\n"
+        f"[🇺🇸 {it['source_name']}原文]({it['source_url']}) ｜ [🇨🇳 详细译文&盘面分析]({detail_url})"
     )
 
 
@@ -497,13 +508,13 @@ def send_bark_chunks(endpoint, base_title, subtitle, sector_items):
         return
     blocks = [format_bark_item_md(i + 1, it) for i, it in enumerate(sector_items)]
 
-    # 自动按字节安全分包，防止超过苹果 APNs 4KB 上限导致漏推
+    # 按字节安全分包，保证不超过苹果 APNs 推送上限
     chunks = []
     cur = []
     cur_bytes = 0
     for b in blocks:
         b_len = len(b.encode("utf-8"))
-        if cur and (cur_bytes + b_len > 2600 or len(cur) >= 5):
+        if cur and (cur_bytes + b_len > 2500 or len(cur) >= 4):
             chunks.append(cur)
             cur = [b]
             cur_bytes = b_len
@@ -514,13 +525,13 @@ def send_bark_chunks(endpoint, base_title, subtitle, sector_items):
         chunks.append(cur)
 
     for c_idx, chunk in enumerate(chunks):
-        suffix = f" ({c_idx + 1}/{len(chunks)})" if len(chunks) > 1 else f"（共 {len(sector_items)} 只）"
+        suffix = f" ({c_idx + 1}/{len(chunks)})" if len(chunks) > 1 else f"（{len(sector_items)} 条）"
         md_body = "\n\n".join(chunk)
         resp = requests.post(endpoint, json={
             "title": f"{base_title}{suffix}",
             "subtitle": subtitle,
             "markdown": md_body,
-            "group": "美股脱水排雷",
+            "group": "美股早报",
             "level": "timeSensitive",
             "url": PAGE_URL,
             "isArchive": "1"
@@ -539,8 +550,8 @@ def send_iphone_bark(market, items):
     other_items = [i for i in items if i["sector"] != "tech"]
     subtitle = market.get("push_line", "")
 
-    send_bark_chunks(endpoint, "💻 冷静早报·科技板块", subtitle, tech_items)
-    send_bark_chunks(endpoint, "🧭 冷静早报·其他板块", subtitle, other_items)
+    send_bark_chunks(endpoint, "💻 美股早报·科技板块", subtitle, tech_items)
+    send_bark_chunks(endpoint, "🧭 美股早报·其他板块", subtitle, other_items)
 
 
 def main():
@@ -560,7 +571,7 @@ def main():
     picked = select_news_by_sector(client, articles)
     tech_cnt = sum(1 for x in picked if x["sector"] == "tech")
     other_cnt = sum(1 for x in picked if x["sector"] != "tech")
-    print(f"AI 动态精选完成：科技板块 {tech_cnt} 条，其他板块 {other_cnt} 条")
+    print(f"早报选题完成：科技板块 {tech_cnt} 条，其他板块 {other_cnt} 条")
 
     items = build_full_reports(client, picked, today_pt)
 
@@ -578,3 +589,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+```
+
+---
+
+
