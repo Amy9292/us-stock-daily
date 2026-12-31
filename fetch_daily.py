@@ -1,4 +1,3 @@
-
 import os
 import re
 import time
@@ -9,6 +8,7 @@ from html.parser import HTMLParser
 from datetime import datetime, date
 from zoneinfo import ZoneInfo
 from urllib.parse import urlparse
+from concurrent.futures import ThreadPoolExecutor
 import requests
 import yfinance as yf
 from google import genai
@@ -26,19 +26,35 @@ FREE_MODELS = [
     "gemini-2.5-flash",
 ]
 
-# 分板块主流财经媒体源（CNBC 官方频道 + Yahoo 重点板块标的池）
+# 7 大定制板块定义（兼顾旧版 tech / other 大类兼容）
+CATEGORIES = {
+    "ai_chip": {"label": "芯片与AI算力", "sector": "tech"},
+    "big_tech": {"label": "科技巨头与软件", "sector": "tech"},
+    "healthcare": {"label": "医药与生物科技", "sector": "other"},
+    "consumer": {"label": "消费与零售", "sector": "other"},
+    "finance_crypto": {"label": "金融与加密股", "sector": "other"},
+    "energy_industrial": {"label": "能源与工业制造", "sector": "other"},
+    "china_adr": {"label": "热门中概股", "sector": "other"},
+}
+
+# 覆盖 7 大板块的一手英文财经媒体与重点标的 RSS 池
 RSS_FEEDS = [
-    {"url": "https://www.cnbc.com/id/19854910/device/rss/rss.html", "source": "CNBC Tech", "hint": "tech"},
-    {"url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=NVDA,AAPL,MSFT,AMZN,GOOGL,META,TSLA,AVGO,AMD,TSM,PLTR,NFLX,CRM,ORCL,MU,INTC,ARM,QCOM,CRWD,UBER&region=US&lang=en-US", "source": "Yahoo Finance", "hint": "tech"},
+    {"url": "https://www.cnbc.com/id/19854910/device/rss/rss.html", "source": "CNBC Tech", "hint": "big_tech"},
+    {"url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=NVDA,AVGO,AMD,TSM,ARM,MU,QCOM,INTC,MRVL,SMCI,ASML&region=US&lang=en-US", "source": "Yahoo Finance", "hint": "ai_chip"},
+    {"url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=AAPL,MSFT,AMZN,GOOGL,META,TSLA,NFLX,PLTR,CRM,ORCL,CRWD,UBER,APP,SNOW&region=US&lang=en-US", "source": "Yahoo Finance", "hint": "big_tech"},
     {"url": "https://www.cnbc.com/id/100003114/device/rss/rss.html", "source": "CNBC", "hint": "general"},
     {"url": "https://www.cnbc.com/id/15839135/device/rss/rss.html", "source": "CNBC Earnings", "hint": "general"},
-    {"url": "https://www.cnbc.com/id/10000664/device/rss/rss.html", "source": "CNBC Finance", "hint": "other"},
-    {"url": "https://www.cnbc.com/id/10000108/device/rss/rss.html", "source": "CNBC Health", "hint": "other"},
-    {"url": "https://www.cnbc.com/id/10000116/device/rss/rss.html", "source": "CNBC Retail", "hint": "other"},
-    {"url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=LLY,NVO,UNH,COST,WMT,NKE,SBUX,DIS,JPM,GS,COIN,HOOD,XOM,CVX,CAT,BA,GE&region=US&lang=en-US", "source": "Yahoo Finance", "hint": "other"},
+    {"url": "https://www.cnbc.com/id/10000108/device/rss/rss.html", "source": "CNBC Health", "hint": "healthcare"},
+    {"url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=LLY,NVO,UNH,ABBV,MRK,PFE,JNJ,AMGN,VRTX,ISRG,HIMS&region=US&lang=en-US", "source": "Yahoo Finance", "hint": "healthcare"},
+    {"url": "https://www.cnbc.com/id/10000116/device/rss/rss.html", "source": "CNBC Retail", "hint": "consumer"},
+    {"url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=COST,WMT,NKE,SBUX,MCD,DIS,HD,LULU,KO,TGT,CMG&region=US&lang=en-US", "source": "Yahoo Finance", "hint": "consumer"},
+    {"url": "https://www.cnbc.com/id/10000664/device/rss/rss.html", "source": "CNBC Finance", "hint": "finance_crypto"},
+    {"url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=JPM,GS,MS,BAC,V,COIN,HOOD,MSTR,SOFI,PYPL&region=US&lang=en-US", "source": "Yahoo Finance", "hint": "finance_crypto"},
+    {"url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=XOM,CVX,CAT,BA,GE,LMT,CEG,VST,OKLO,RKLB&region=US&lang=en-US", "source": "Yahoo Finance", "hint": "energy_industrial"},
+    {"url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=BABA,PDD,JD,BIDU,NIO,XPEV,LI,TCOM,BILI,FUTU&region=US&lang=en-US", "source": "Yahoo Finance", "hint": "china_adr"},
 ]
 
-SPAM_DOMAINS = ("fool.com", "insidermonkey.com", "247wallst.com", "stockstory.org")
+SPAM_DOMAINS = ("fool.com", "insidermonkey.com", "247wallst.com", "stockstory.org", "zacks.com")
 
 
 class ArticleTextParser(HTMLParser):
@@ -128,7 +144,7 @@ def generate_json_with_fallback(client, prompt):
             except Exception as e:
                 last_err = e
                 print(f"通道 {model_name} 暂忙 ({e})，切换下一条免费通道...")
-                time.sleep(2)
+                time.sleep(1.5)
     raise last_err
 
 
@@ -191,9 +207,9 @@ def fetch_raw_news():
 
     for feed in RSS_FEEDS:
         try:
-            resp = requests.get(feed["url"], headers=headers, timeout=12)
+            resp = requests.get(feed["url"], headers=headers, timeout=10)
             root = ET.fromstring(resp.content)
-            for item in root.findall(".//item")[:15]:
+            for item in root.findall(".//item")[:12]:
                 title = clean_html_text(item.findtext("title") or "")
                 link = (item.findtext("link") or "").strip()
                 desc = clean_html_text(item.findtext("description") or "")
@@ -210,51 +226,58 @@ def fetch_raw_news():
                     "id": len(articles),
                     "title": title,
                     "link": link,
-                    "summary": desc[:320],
+                    "summary": desc[:280],
                     "source": detect_source_name(link, feed["source"]),
                     "hint": feed["hint"],
                 })
         except Exception as e:
             print(f"RSS warning ({feed['source']}):", e)
-    return articles[:65]
+    return articles[:95]
 
 
-def fetch_article_excerpt(url, fallback_summary):
+def fetch_article_excerpt(args):
+    url, fallback_summary = args
     headers = {
         "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
     }
     try:
-        resp = requests.get(url, headers=headers, timeout=8)
+        resp = requests.get(url, headers=headers, timeout=7)
         if resp.status_code == 200 and "text/html" in resp.headers.get("Content-Type", ""):
             parser = ArticleTextParser()
             parser.feed(resp.text[:180000])
-            body = "\n".join(parser.paragraphs[:7])[:1600]
+            body = "\n".join(parser.paragraphs[:6])[:1500]
             if len(body) >= 140:
                 return body
             if parser.meta_desc:
                 return f"{parser.meta_desc}\n{fallback_summary}".strip()
     except Exception as e:
-        print(f"Article fetch fallback ({url[:45]}...):", e)
+        print(f"Article fetch fallback ({url[:42]}...):", e)
     return fallback_summary or "（原文设有访问限制，请根据标题与导语编译）"
 
 
-def select_news_by_sector(client, articles):
+def select_news_pool(client, articles):
     lines = []
     for a in articles:
-        lines.append(f"[{a['id']}] ({a['source']} | {a['hint']}) {a['title']} — {a['summary'][:140]}")
+        lines.append(f"[{a['id']}] ({a['source']} | {a['hint']}) {a['title']} — {a['summary'][:130]}")
     news_block = "\n".join(lines)
 
-    prompt = f"""你是《华尔街见闻》和《晚点 LatePost》的早报主编，负责从今日英文财经报道中挑出真正有具体事件、有看点的美股新闻（比如发财报、签大单、新产品发布、高管变动、监管调查、大行调评级等），剔除泛泛而谈的凑数评论。
+    prompt = f"""你是《华尔街见闻》和《晚点 LatePost》的早报主编，负责为「可定制美股早报池」挑选今日真正有具体事件、有看点的美股新闻（如发财报、签大单、新产品发布、监管调查、并购、高管变动、大行调评级等），剔除泛泛而谈的凑数水文。
 
-请按两个板块动态挑选（看当天新闻质量决定条数，宁缺毋滥，不硬凑数，且同一只股票不要重复选）：
-1. "tech"（科技与AI板块：七巨头、芯片半导体、云计算、AI软件、智能硬件等）：选 **5 到 10 条**；
-2. "other"（其他重点板块：医药、消费零售、金融、能源、工业制造、航空等）：根据当天实际选 **3 到 5 条**。
+请覆盖以下 7 个细分板块挑选（每个板块挑 2~5 条真材实料的新闻，全池合计 **20 到 26 条**；某板块当天若无好新闻可少选，绝不硬凑，且**同一只股票代码绝不重复选**）：
+- "ai_chip"：芯片与AI算力（英伟达、博通、AMD、台积电、存储与半导体设备等）
+- "big_tech"：科技巨头与软件（七巨头、云计算、AI应用软件、流媒体、自动驾驶等）
+- "healthcare"：医药与生物科技（减肥药、创新药、医疗器械、医保巨头等）
+- "consumer"：消费与零售（连锁超市、餐饮、服饰、娱乐、传统车企等）
+- "finance_crypto"：金融与加密股（华尔街投行、银行、支付、Coinbase等加密概念股）
+- "energy_industrial"：能源与工业制造（石油天然气、核电电力、航空军工、商业航天、工程机械等）
+- "china_adr"：热门中概股（阿里、拼多多、京东、造车新势力、百度、携程等在美上市中概股）
 
 只输出严格 JSON 数组，每项包含：
 - "id": 新闻编号整数（必须来自下方列表真实的 [id]）
-- "ticker": 最核心关联的单只美股大写代码（如 "NVDA", "LLY", "COST"）
-- "sector": 只能填 "tech" 或 "other"
-- "sub_sector": 2~4字行业名（如 "芯片"、"AI软件"、"医药"、"零售"、"金融"、"能源"）
+- "ticker": 最核心关联的单只美股大写代码（如 "NVDA", "LLY", "BABA", "BRK-B"）
+- "category": 只能填上述 7 个英文键名之一
+- "sub_sector": 2~4字细分标签（如 "AI芯片"、"云计算"、"减肥药"、"连锁零售"、"加密平台"、"核电电力"、"中概电商"）
+- "importance": 1 到 10 的整数重磅度评分（9~10分=震动市场的财报/百亿大单/重大监管；7~8分=重要产品发布/大行关键调级；5~6分=常规公司动态）
 
 候选新闻列表：
 {news_block}
@@ -262,8 +285,9 @@ def select_news_by_sector(client, articles):
     picked_raw = ensure_list(generate_json_with_fallback(client, prompt))
     article_map = {a["id"]: a for a in articles}
 
-    tech_list, other_list = [], []
+    cat_counts = {k: 0 for k in CATEGORIES}
     used_tickers = set()
+    pool = []
 
     for p in picked_raw:
         try:
@@ -272,27 +296,39 @@ def select_news_by_sector(client, articles):
             continue
         art = article_map.get(aid)
         ticker = re.sub(r"[^A-Z.\-]", "", str(p.get("ticker", "")).upper())
+        cat = str(p.get("category", "")).strip()
+        if cat not in CATEGORIES:
+            cat = "big_tech" if art and art["hint"] in ("ai_chip", "big_tech", "tech") else "consumer"
+
         if not art or not ticker or ticker in used_tickers:
             continue
+        if cat_counts[cat] >= 6 or len(pool) >= 26:
+            continue
 
-        sec = "tech" if p.get("sector") == "tech" else "other"
-        item = {
+        try:
+            imp = max(1, min(10, int(p.get("importance", 7))))
+        except Exception:
+            imp = 7
+
+        cat_meta = CATEGORIES[cat]
+        pool.append({
             "ticker": ticker,
-            "sector": sec,
-            "sub_sector": str(p.get("sub_sector") or ("科技" if sec == "tech" else "综合")).strip()[:6],
+            "category": cat,
+            "category_label": cat_meta["label"],
+            "sector": cat_meta["sector"],
+            "sub_sector": str(p.get("sub_sector") or cat_meta["label"][:4]).strip()[:6],
+            "importance": imp,
             "en_title": art["title"],
             "source_name": art["source"],
             "source_url": art["link"],
             "rss_summary": art["summary"],
-        }
-        if sec == "tech" and len(tech_list) < 10:
-            tech_list.append(item)
-            used_tickers.add(ticker)
-        elif sec == "other" and len(other_list) < 5:
-            other_list.append(item)
-            used_tickers.add(ticker)
+        })
+        used_tickers.add(ticker)
+        cat_counts[cat] += 1
 
-    return tech_list + other_list
+    # 按重磅度从高到低排序，方便前端与 Skill 截取前 N 条
+    pool.sort(key=lambda x: x["importance"], reverse=True)
+    return pool
 
 
 def get_upcoming_earnings_alert(tk, fast_info, today_pt):
@@ -399,16 +435,33 @@ def get_stock_metrics(ticker, today_pt):
     return info_out
 
 
+def detect_risk_level(verdict_str, tag_level):
+    v = str(verdict_str or "")
+    if "🔴" in v:
+        return "red"
+    if "🟢" in v:
+        return "green"
+    if "🟡" in v:
+        return "amber"
+    return tag_level if tag_level in ("green", "amber", "red") else "amber"
+
+
 def build_full_reports(client, picked_list, today_pt):
+    print(f"正在并发抓取 {len(picked_list)} 篇英文原报道正文...")
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        excerpts = list(executor.map(
+            fetch_article_excerpt,
+            [(p["source_url"], p["rss_summary"]) for p in picked_list]
+        ))
+
     enriched = []
-    for p in picked_list:
-        print(f"正在拉取行情与英文原文: {p['ticker']} ({p['source_name']}) ...")
+    for p, excerpt in zip(picked_list, excerpts):
+        print(f"正在拉取行情与财报日历: {p['ticker']} ({p['category_label']}) ...")
         metrics = get_stock_metrics(p["ticker"], today_pt)
-        excerpt = fetch_article_excerpt(p["source_url"], p["rss_summary"])
         enriched.append({**p, **metrics, "article_excerpt": excerpt})
 
     ai_reports = {}
-    batch_size = 5
+    batch_size = 6
     for idx in range(0, len(enriched), batch_size):
         batch = enriched[idx:idx + batch_size]
         prompt = f"""你现在是《华尔街见闻》早报和《36氪 / 晚点 LatePost》的资深中文编辑，同时也是个说话实在、帮朋友看盘把关的老股民。
@@ -436,8 +489,8 @@ def build_full_reports(client, picked_list, today_pt):
 - "tag": 3~5字接地气短标签（如 "签下大单" / "财报超预期" / "刚涨太多" / "大行砍目标价" / "快发财报"）
 - "tag_level": "green" 或 "amber" 或 "red"
 - "headline": 接地气的新闻标题（24字内，像36氪/华尔街见闻早报标题，有主语有具体事，别用文绉绉的词）
-- "cn_push_digest": 供手机锁屏直接读的早报快讯（60~85字，两三句顺口的话把英文报道里发生了啥、关键数字或原因讲明白，只讲新闻事实，不要在结尾加投资说教）
-- "cn_translation": 供网页阅读的【英文报道中文编译】（180~260字，分2段，用换行符 \\n\\n 分隔。按中文新闻稿习惯自然重写英文报道里的来龙去脉、核心数字、机构观点和人物原话，彻底去掉英文翻译腔）
+- "cn_push_digest": 供手机锁屏与早晨播报直接读的早报快讯（60~85字，两三句顺口的话把英文报道里发生了啥、关键数字或原因讲明白，只讲新闻事实，不要在结尾加投资说教）
+- "cn_translation": 供网页阅读的【英文报道中文编译】（180~250字，分2段，用换行符 \\n\\n 分隔。按中文新闻稿习惯自然重写英文报道里的来龙去脉、核心数字、机构观点和人物原话，彻底去掉英文翻译腔）
 - "takeaway": 一句话大白话点透这事儿对股价意味着什么（22字内）
 - "dehydrated": 用实在的大白话聊透：这事到底是真能帮公司多赚钱，还是光赚个吆喝？（50~70字，不要加【脱水真相】前缀）
 - "verdict": 简短盘面结论（如 "🟢 消息实在 · 等回调看" / "🟡 刚涨一大波 · 别急着追" / "🔴 位置高风险大 · 先躲开"）
@@ -455,11 +508,19 @@ def build_full_reports(client, picked_list, today_pt):
     final_items = []
     for item in enriched:
         r = ai_reports.get(item["ticker"], {})
+        verdict = r.get("verdict", "🟡 先观望别急")
+        tag_level = r.get("tag_level", "amber")
+        risk_level = detect_risk_level(verdict, tag_level)
+
         final_items.append({
             "ticker": item["ticker"],
             "name": item["name"],
+            "category": item["category"],
+            "category_label": item["category_label"],
             "sector": item["sector"],
             "sub_sector": item["sub_sector"],
+            "importance": item["importance"],
+            "risk_level": risk_level,
             "source_name": item["source_name"],
             "source_url": item["source_url"],
             "en_title": item["en_title"],
@@ -467,6 +528,7 @@ def build_full_reports(client, picked_list, today_pt):
             "day_change": item["day_change"],
             "is_up": item["is_up"],
             "gain_20d": item["gain_20d"],
+            "gain_20d_num": item["gain_20d_num"],
             "pe": item["pe"],
             "high_52w": item["high_52w"],
             "low_52w": item["low_52w"],
@@ -474,14 +536,15 @@ def build_full_reports(client, picked_list, today_pt):
             "pos_52w_pct": item["pos_52w_pct"],
             "range_label": item["range_label"],
             "earnings_alert": item["earnings_alert"],
+            "earnings_days": item["earnings_days"],
             "tag": r.get("tag", "最新动态"),
-            "tag_level": r.get("tag_level", "amber"),
+            "tag_level": tag_level,
             "headline": r.get("headline", item["en_title"][:28]),
             "cn_push_digest": r.get("cn_push_digest", item["rss_summary"][:80] or item["en_title"]),
             "cn_translation": r.get("cn_translation", item["rss_summary"] or item["en_title"]),
             "takeaway": r.get("takeaway", "先看股价在什么位置，别光听消息冲动"),
             "dehydrated": r.get("dehydrated", "先看这事儿能不能落实到下季度收入上，再对比一下现在的股价是不是已经提前涨过了。"),
-            "verdict": r.get("verdict", "🟡 先观望别急"),
+            "verdict": verdict,
             "risk_temp": r.get("risk_temp", "适中"),
             "cold_water": r.get("cold_water", ["先看近20天是不是已经提前涨过一波", "留意消息落地后大资金趁机卖票", "看下季度财报能不能真兑现成收入"]),
             "action_title": r.get("action_title", "先看戏不急着下手"),
@@ -508,7 +571,6 @@ def send_bark_chunks(endpoint, base_title, subtitle, sector_items):
         return
     blocks = [format_bark_item_md(i + 1, it) for i, it in enumerate(sector_items)]
 
-    # 按字节安全分包，保证不超过苹果 APNs 推送上限
     chunks = []
     cur = []
     cur_bytes = 0
@@ -546,12 +608,13 @@ def send_iphone_bark(market, items):
         print("未配置 BARK_KEY，跳过 iPhone 推送")
         return
 
-    tech_items = [i for i in items if i["sector"] == "tech"]
-    other_items = [i for i in items if i["sector"] != "tech"]
+    # 私人推送只挑重磅度最高的精选（科技前7条 + 其他前4条），避免手机刷屏
+    tech_items = sorted([i for i in items if i["sector"] == "tech"], key=lambda x: x["importance"], reverse=True)[:7]
+    other_items = sorted([i for i in items if i["sector"] != "tech"], key=lambda x: x["importance"], reverse=True)[:4]
     subtitle = market.get("push_line", "")
 
-    send_bark_chunks(endpoint, "💻 美股早报·科技板块", subtitle, tech_items)
-    send_bark_chunks(endpoint, "🧭 美股早报·其他板块", subtitle, other_items)
+    send_bark_chunks(endpoint, "💻 美股早报·科技精选", subtitle, tech_items)
+    send_bark_chunks(endpoint, "🧭 美股早报·其他精选", subtitle, other_items)
 
 
 def main():
@@ -566,28 +629,35 @@ def main():
     market = get_market_thermometer()
 
     articles = fetch_raw_news()
-    print(f"抓取到 {len(articles)} 条一手美股资讯")
+    print(f"抓取到 {len(articles)} 条一手美股候选资讯")
 
-    picked = select_news_by_sector(client, articles)
-    tech_cnt = sum(1 for x in picked if x["sector"] == "tech")
-    other_cnt = sum(1 for x in picked if x["sector"] != "tech")
-    print(f"早报选题完成：科技板块 {tech_cnt} 条，其他板块 {other_cnt} 条")
+    picked = select_news_pool(client, articles)
+    print(f"7大板块早报池选题完成：共入选 {len(picked)} 条")
 
     items = build_full_reports(client, picked, today_pt)
+
+    categories_summary = []
+    for cid, meta in CATEGORIES.items():
+        cnt = sum(1 for x in items if x["category"] == cid)
+        categories_summary.append({
+            "id": cid,
+            "label": meta["label"],
+            "sector": meta["sector"],
+            "count": cnt,
+        })
 
     payload = {
         "updated_at": now_pt,
         "market": market,
+        "categories": categories_summary,
         "items": items
     }
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
-    print("data.json 已更新")
+    print(f"data.json 已更新（共 {len(items)} 条，覆盖 7 大定制板块）")
 
     send_iphone_bark(market, items)
 
 
 if __name__ == "__main__":
     main()
-
-
